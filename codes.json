@@ -1,0 +1,58 @@
+{
+ "sprawdzono": "2027-01-01T13:14:39+00:00",
+ "zrodla": [
+  "Steam",
+  "timesaver.gg",
+  "www.topuplive.com"
+ ],
+ "kody": [
+  {
+   "kod": "S8JAN5",
+   "publikacja": "2026-12-25",
+   "waznosc": "nie podano",
+   "zrodlo": "",
+   "sprawdzony": true,
+   "wykryto": "2027-01-01"
+  },
+  {
+   "kod": "THANKS4LOOT",
+   "publikacja": "2026-11",
+   "waznosc": "nie podano",
+   "zrodlo": "",
+   "sprawdzony": true,
+   "wykryto": "2027-01-01"
+  },
+  {
+   "kod": "GIMMEVICHBI",
+   "publikacja": "2026-11",
+   "waznosc": "nie podano",
+   "zrodlo": "",
+   "sprawdzony": true,
+   "wykryto": "2027-01-01"
+  },
+  {
+   "kod": "THANKS4RAID",
+   "publikacja": "nie podano",
+   "waznosc": "nie podano",
+   "zrodlo": "https://timesaver.gg/blog/arena-breakout-infinite-codes",
+   "sprawdzony": false,
+   "wykryto": "2027-01-01"
+  },
+  {
+   "kod": "ABI2026SUMMER",
+   "publikacja": "nie podano",
+   "waznosc": "nie podano",
+   "zrodlo": "https://timesaver.gg/blog/arena-breakout-infinite-codes",
+   "sprawdzony": false,
+   "wykryto": "2027-01-01"
+  },
+  {
+   "kod": "WELCOMEBACK25",
+   "publikacja": "nie podano",
+   "waznosc": "nie podano",
+   "zrodlo": "https://timesaver.gg/blog/arena-breakout-infinite-codes",
+   "sprawdzony": false,
+   "wykryto": "2027-01-01"
+  }
+ ]
+}
