@@ -1,5 +1,5 @@
 """Szuka kodów ABI: Steam, strony z listami i wyniki wyszukiwarki. Zapisuje codes.json."""
-import json, re, urllib.request, urllib.parse
+import json, os, re, time, urllib.request, urllib.parse
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
@@ -21,6 +21,20 @@ def pobierz(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.read().decode("utf-8", "replace")
+
+def postep(tekst):
+    """Zgłasza postęp jako status commita, który odczytuje strona."""
+    repo, sha, token = (os.environ.get(k) for k in ("GITHUB_REPOSITORY", "GITHUB_SHA", "GH_TOKEN"))
+    if not (repo and sha and token):
+        return
+    dane = json.dumps({"state": "success", "context": "postep", "description": tekst[:140]}).encode()
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/statuses/{sha}", data=dane,
+                                 headers={"Authorization": f"Bearer {token}", "User-Agent": "kody-abi"})
+    try:
+        urllib.request.urlopen(req, timeout=10).close()
+        time.sleep(3)  # żeby strona zdążyła pokazać tę pozycję
+    except Exception as e:
+        print("Postęp:", e)
 
 def iso(t):
     for f in ("%Y-%m-%d", "%B %d, %Y"):
@@ -62,10 +76,19 @@ def main():
             stare = {c["kod"]: c for c in json.load(f)["kody"]}
     except (OSError, ValueError, KeyError):
         stare = {}
+    znane_wczesniej = set(stare) | set(ZNANE)
     for kod, pub in ZNANE.items():
         stare.setdefault(kod, {"kod": kod, "publikacja": pub, "waznosc": "nie podano",
                                "zrodlo": "", "sprawdzony": True, "wykryto": "2027-01-01"})
     znaleziska, ok = [], []
+    strony = list(STRONY)
+    postep("0|0|Bing: szukam adresów")
+    try:
+        strony += [u for u in z_wyszukiwarki() if u not in strony]
+    except Exception as e:
+        print("Wyszukiwarka:", e)
+    razem = len(strony) + 1
+    postep(f"0|{razem}|Steam: wiadomości ABI")
     try:
         for n in json.loads(pobierz(STEAM))["appnews"]["newsitems"]:
             d = datetime.fromtimestamp(n["date"], timezone.utc).date().isoformat()
@@ -73,17 +96,14 @@ def main():
         ok.append("Steam")
     except Exception as e:
         print("Steam:", e)
-    strony = list(STRONY)
-    try:
-        strony += [u for u in z_wyszukiwarki() if u not in strony]
-    except Exception as e:
-        print("Wyszukiwarka:", e)
-    for u in strony:
+    for nr, u in enumerate(strony, 1):
+        postep(f"{nr}|{razem}|{urllib.parse.urlparse(u).netloc}")
         try:
             znaleziska += analizuj(pobierz(u), u)
             ok.append(urllib.parse.urlparse(u).netloc)
         except Exception as e:
             print(u, e)
+    postep(f"{razem}|{razem}|Zapisuję wyniki")
     for kod, pub, waz, url in znaleziska:
         c = stare.setdefault(kod, {"kod": kod, "publikacja": pub, "waznosc": waz,
                                    "zrodlo": url, "sprawdzony": False,
@@ -93,6 +113,10 @@ def main():
     kody = [c for c in stare.values()
             if c["waznosc"] == "nie podano" or c["waznosc"] >= teraz.date().isoformat()]
     kody.sort(key=lambda c: c["wykryto"], reverse=True)
+    nowe = [c for c in kody if c["kod"] not in znane_wczesniej]
+    if nowe:
+        with open("nowe.txt", "w", encoding="utf-8") as f:
+            f.write("".join(f"- `{c['kod']}` (ważność: {c['waznosc']}) {c['zrodlo']}\n" for c in nowe))
     with open("codes.json", "w", encoding="utf-8") as f:
         json.dump({"sprawdzono": teraz.isoformat(timespec="seconds"), "zrodla": ok, "kody": kody},
                   f, ensure_ascii=False, indent=1)

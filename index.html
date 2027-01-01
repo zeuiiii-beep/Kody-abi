@@ -11,11 +11,31 @@ input{width:100%;box-sizing:border-box}
 .new{border:2px solid #2e9e4f;background:#2e9e4f1f}
 .badge{display:inline-block;background:#1f7a3a;color:#fff;border-radius:99px;padding:2px 12px;font-size:.8rem;font-weight:700;margin-bottom:8px}
 .ok{background:#2e9e4f1f;border-left:4px solid #2e9e4f;border-radius:8px;padding:10px 12px}
+.used code{text-decoration:line-through}
+.used{opacity:.55}
+label{display:inline-block;margin-left:12px}
+label input{width:22px;height:22px;vertical-align:middle}
+/* wyglad */
+:root{color-scheme:dark}
+body{background:#10130e;color:#e9ede2}
+h1{font-size:2.2rem;letter-spacing:.08em;text-transform:uppercase;color:#c6e477;border-bottom:3px solid #c6e477;padding-bottom:8px}
+article{background:#1b2017;border:1px solid #39422d;border-left:5px solid #c6e477;box-shadow:0 4px 14px #0006}
+article.new{border:2px solid #4ade80;background:#17301f;box-shadow:0 0 18px #4ade8055}
+code{color:#fff;letter-spacing:.06em}
+button{background:#c6e477;color:#14170f;border:0;border-radius:10px;font-weight:700}
+button:disabled{opacity:.5}
+#go{width:100%;padding:16px;font-size:1.1rem;text-transform:uppercase}
+input{background:#1b2017;color:inherit;border:1px solid #55613f;border-radius:8px}
+a{color:#c6e477}
+#scan{display:none;font-family:monospace;background:#0a0d08;border:1px solid #39422d;border-radius:10px;padding:12px;margin:12px 0}
+#scan.on{display:block}
+#scan{color:#c6e477;overflow-wrap:anywhere}
 </style></head><body>
 <h1>Kody ABI</h1>
 <button id="go">Szukaj nowych kodów</button>
 <p id="last">Ostatnie wyszukiwanie: brak danych</p>
 <p id="st" role="status"></p>
+<div id="scan" role="status"></div>
 <div id="list"></div>
 <p><a href="https://www.arenabreakoutinfinite.com/act/a20240731cdk/?Language=en" target="_blank" rel="noopener">Wpisz kod na oficjalnej stronie →</a></p>
 <details><summary>Ustawienia (token GitHub)</summary>
@@ -44,6 +64,11 @@ function show(d,nowe=new Set()){
     el('p',c.sprawdzony?'Sprawdzony w źródłach':'Niezweryfikowany, znaleziony automatycznie');
     const b=el('button','Kopiuj');
     b.onclick=()=>navigator.clipboard.writeText(c.kod).then(()=>b.textContent='Skopiowano');
+    const lab=el('label',''),box=document.createElement('input');
+    box.type='checkbox';lab.append(box,' Użyty');
+    let used={};try{used=JSON.parse(localStorage.getItem('used'))||{}}catch(e){}
+    box.checked=!!used[c.kod];a.classList.toggle('used',box.checked);
+    box.onchange=()=>{try{used=JSON.parse(localStorage.getItem('used'))||{}}catch(e){}used[c.kod]=box.checked;localStorage.setItem('used',JSON.stringify(used));a.classList.toggle('used',box.checked)};
     if(c.zrodlo.startsWith('https://')){const l=el('a',' Źródło');l.href=c.zrodlo;l.target='_blank';l.rel='noopener'}
     return a;
   }));
@@ -51,19 +76,34 @@ function show(d,nowe=new Set()){
   $('st').textContent='';$('st').className='';
 }
 $('save').onclick=()=>{localStorage.setItem('token',$('tok').value.trim());$('tok').value='';$('st').textContent='Token zapisany.'};
+function scan(on){
+  $('scan').classList.toggle('on',on);
+  $('scan').textContent=on?'Czekam na start automatu…':'';
+}
+async function progress(){
+  const r=await fetch(`${api}/commits/main/statuses?per_page=5&t=${Date.now()}`,{headers:head(),cache:'no-store'});
+  return r.ok?(await r.json()).find(x=>x.context==='postep'):null;
+}
 $('go').onclick=async()=>{
   if(!localStorage.getItem('token')){$('st').textContent='Najpierw wklej token w Ustawieniach.';return}
   $('go').disabled=true;
+  scan(true);
   try{
     const before=await load().catch(()=>null);
     const old=before&&before.sprawdzono;
     $('st').className='';
+    const prev=await progress().catch(()=>null);
     const r=await fetch(`${api}/actions/workflows/kody.yml/dispatches`,{method:'POST',headers:head(),body:JSON.stringify({ref:'main'})});
     if(!r.ok) throw Error('GitHub odrzucił żądanie ('+r.status+'). Sprawdź token.');
     $('st').textContent='Szukam w sieci, zwykle trwa to do kilku minut…';
     let done=false;
-    for(let i=0;i<30&&!done;i++){
-      await new Promise(f=>setTimeout(f,10000));
+    for(let i=0;i<100&&!done;i++){
+      await new Promise(f=>setTimeout(f,3000));
+      const p=await progress().catch(()=>null);
+      if(p&&p.id!==(prev&&prev.id)){
+        const [n,all,name]=p.description.split('|');
+        $('scan').textContent=(+all?`Strona ${n}/${all}: `:'')+name;
+      }
       const d=await load().catch(()=>null);
       if(d&&d.sprawdzono!==old){
         const known=new Set(before?before.kody.map(c=>c.kod):[]);
@@ -76,6 +116,7 @@ $('go').onclick=async()=>{
     }
     if(!done) $('st').textContent='Brak wyniku. Sprawdź zakładkę Actions.';
   }catch(e){$('st').textContent=e.message}
+  scan(false);
   $('go').disabled=false;
 };
 load().then(show).catch(e=>$('st').textContent=e.message);
