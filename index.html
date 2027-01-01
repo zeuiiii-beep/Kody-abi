@@ -8,6 +8,9 @@ article{border:1px solid #8886;border-radius:12px;padding:14px;margin:12px 0}
 code{font-size:1.35rem;font-weight:700;overflow-wrap:anywhere}
 button,input{font:inherit;padding:10px 14px;margin:4px 0}
 input{width:100%;box-sizing:border-box}
+.new{border:2px solid #2e9e4f;background:#2e9e4f1f}
+.badge{display:inline-block;background:#1f7a3a;color:#fff;border-radius:99px;padding:2px 12px;font-size:.8rem;font-weight:700;margin-bottom:8px}
+.ok{background:#2e9e4f1f;border-left:4px solid #2e9e4f;border-radius:8px;padding:10px 12px}
 </style></head><body>
 <h1>Kody ABI</h1>
 <button id="go">Szukaj nowych kodów</button>
@@ -31,10 +34,11 @@ async function load(){
   if(!r.ok) throw Error('Brak listy. Uruchom automat w zakładce Actions.');
   return r.json();
 }
-function show(d){
+function show(d,nowe=new Set()){
   $('list').replaceChildren(...d.kody.map(c=>{
     const a=document.createElement('article');
     const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;a.append(e);return e};
+    if(nowe.has(c.kod)){a.className='new';el('span','NOWY').className='badge';a.append(document.createElement('br'))}
     el('code',c.kod);
     el('p',`Publikacja: ${c.publikacja} · Ważność: ${c.waznosc}`);
     el('p',c.sprawdzony?'Sprawdzony w źródłach':'Niezweryfikowany, znaleziony automatycznie');
@@ -44,14 +48,16 @@ function show(d){
     return a;
   }));
   $('last').textContent=`Ostatnie wyszukiwanie: ${new Date(d.sprawdzono).toLocaleString('pl')} (odczytane źródła: ${d.zrodla.length})`;
-  $('st').textContent='';
+  $('st').textContent='';$('st').className='';
 }
 $('save').onclick=()=>{localStorage.setItem('token',$('tok').value.trim());$('tok').value='';$('st').textContent='Token zapisany.'};
 $('go').onclick=async()=>{
   if(!localStorage.getItem('token')){$('st').textContent='Najpierw wklej token w Ustawieniach.';return}
   $('go').disabled=true;
   try{
-    const old=await load().then(d=>d.sprawdzono).catch(()=>null);
+    const before=await load().catch(()=>null);
+    const old=before&&before.sprawdzono;
+    $('st').className='';
     const r=await fetch(`${api}/actions/workflows/kody.yml/dispatches`,{method:'POST',headers:head(),body:JSON.stringify({ref:'main'})});
     if(!r.ok) throw Error('GitHub odrzucił żądanie ('+r.status+'). Sprawdź token.');
     $('st').textContent='Szukam w sieci, zwykle trwa to do kilku minut…';
@@ -59,7 +65,14 @@ $('go').onclick=async()=>{
     for(let i=0;i<30&&!done;i++){
       await new Promise(f=>setTimeout(f,10000));
       const d=await load().catch(()=>null);
-      if(d&&d.sprawdzono!==old){show(d);done=true}
+      if(d&&d.sprawdzono!==old){
+        const known=new Set(before?before.kody.map(c=>c.kod):[]);
+        const nowe=new Set(before?d.kody.map(c=>c.kod).filter(k=>!known.has(k)):[]);
+        d.kody.sort((x,y)=>nowe.has(y.kod)-nowe.has(x.kod));
+        show(d,nowe);done=true;
+        $('st').textContent=!before?'Wyszukiwanie zakończone.':nowe.size?`✅ Nowe kody: ${nowe.size}. Zaznaczone na zielono.`:'Wyszukiwanie zakończone. Nic nowego nie ma.';
+        $('st').className=nowe.size?'ok':'';
+      }
     }
     if(!done) $('st').textContent='Brak wyniku. Sprawdź zakładkę Actions.';
   }catch(e){$('st').textContent=e.message}
