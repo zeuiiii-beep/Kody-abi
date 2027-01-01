@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Kody ABI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark}
+body{margin:0 auto;max-width:480px;padding:16px;font:16px/1.4 system-ui,sans-serif}
+article{border:1px solid #8886;border-radius:12px;padding:14px;margin:12px 0}
+code{font-size:1.35rem;font-weight:700;overflow-wrap:anywhere}
+button,input{font:inherit;padding:10px 14px;margin:4px 0}
+input{width:100%;box-sizing:border-box}
+</style></head><body>
+<h1>Kody ABI</h1>
+<button id="go">Szukaj nowych kodów</button>
+<p id="st" role="status"></p>
+<div id="list"></div>
+<p><a href="https://www.arenabreakoutinfinite.com/act/a20240731cdk/?Language=en" target="_blank" rel="noopener">Wpisz kod na oficjalnej stronie →</a></p>
+<details><summary>Ustawienia (token GitHub)</summary>
+<input id="tok" type="password" placeholder="github_pat_..." autocomplete="off">
+<button id="save">Zapisz na tym urządzeniu</button></details>
+<script>
+const $=id=>document.getElementById(id);
+const user=location.hostname.split('.')[0], repo=location.pathname.split('/')[1];
+const api=`https://api.github.com/repos/${user}/${repo}`;
+const head=()=>{const t=localStorage.getItem('token');return t?{Authorization:'Bearer '+t}:{}};
+async function load(){
+  let r=await fetch(`${api}/contents/codes.json?t=${Date.now()}`,{headers:{...head(),Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+  if(!r.ok) r=await fetch('codes.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw Error('Brak listy. Uruchom automat w zakładce Actions.');
+  return r.json();
+}
+function show(d){
+  $('list').replaceChildren(...d.kody.map(c=>{
+    const a=document.createElement('article');
+    const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;a.append(e);return e};
+    el('code',c.kod);
+    el('p',`Publikacja: ${c.publikacja} · Ważność: ${c.waznosc}`);
+    el('p',c.sprawdzony?'Sprawdzony w źródłach':'Niezweryfikowany, znaleziony automatycznie');
+    const b=el('button','Kopiuj');
+    b.onclick=()=>navigator.clipboard.writeText(c.kod).then(()=>b.textContent='Skopiowano');
+    if(c.zrodlo.startsWith('https://')){const l=el('a',' Źródło');l.href=c.zrodlo;l.target='_blank';l.rel='noopener'}
+    return a;
+  }));
+  $('st').textContent=`Ostatnie wyszukiwanie: ${new Date(d.sprawdzono).toLocaleString('pl')} (odczytane źródła: ${d.zrodla.length})`;
+}
+$('save').onclick=()=>{localStorage.setItem('token',$('tok').value.trim());$('tok').value='';$('st').textContent='Token zapisany.'};
+$('go').onclick=async()=>{
+  if(!localStorage.getItem('token')){$('st').textContent='Najpierw wklej token w Ustawieniach.';return}
+  $('go').disabled=true;
+  try{
+    const old=await load().then(d=>d.sprawdzono).catch(()=>null);
+    const r=await fetch(`${api}/actions/workflows/kody.yml/dispatches`,{method:'POST',headers:head(),body:JSON.stringify({ref:'main'})});
+    if(!r.ok) throw Error('GitHub odrzucił żądanie ('+r.status+'). Sprawdź token.');
+    $('st').textContent='Szukam w sieci, zwykle trwa to do kilku minut…';
+    let done=false;
+    for(let i=0;i<30&&!done;i++){
+      await new Promise(f=>setTimeout(f,10000));
+      const d=await load().catch(()=>null);
+      if(d&&d.sprawdzono!==old){show(d);done=true}
+    }
+    if(!done) $('st').textContent='Brak wyniku. Sprawdź zakładkę Actions.';
+  }catch(e){$('st').textContent=e.message}
+  $('go').disabled=false;
+};
+load().then(show).catch(e=>$('st').textContent=e.message);
+</script></body></html>
