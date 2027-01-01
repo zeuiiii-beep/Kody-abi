@@ -11,6 +11,7 @@ input{width:100%;box-sizing:border-box}
 </style></head><body>
 <h1>Kody ABI</h1>
 <button id="go">Szukaj nowych kodów</button>
+<p id="last">Ostatnie wyszukiwanie: brak danych</p>
 <p id="st" role="status"></p>
 <div id="list"></div>
 <p><a href="https://www.arenabreakoutinfinite.com/act/a20240731cdk/?Language=en" target="_blank" rel="noopener">Wpisz kod na oficjalnej stronie →</a></p>
@@ -42,7 +43,8 @@ function show(d){
     if(c.zrodlo.startsWith('https://')){const l=el('a',' Źródło');l.href=c.zrodlo;l.target='_blank';l.rel='noopener'}
     return a;
   }));
-  $('st').textContent=`Ostatnie wyszukiwanie: ${new Date(d.sprawdzono).toLocaleString('pl')} (odczytane źródła: ${d.zrodla.length})`;
+  $('last').textContent=`Ostatnie wyszukiwanie: ${new Date(d.sprawdzono).toLocaleString('pl')} (odczytane źródła: ${d.zrodla.length})`;
+  $('st').textContent='';
 }
 $('save').onclick=()=>{localStorage.setItem('token',$('tok').value.trim());$('tok').value='';$('st').textContent='Token zapisany.'};
 $('go').onclick=async()=>{
